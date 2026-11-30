@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The client build: draws the effects the server asks for, and lets client mods draw their own. -->
+  <PropertyGroup>
+    <AssemblyName>Runeworks.Client</AssemblyName>
+    <DefineConstants>$(DefineConstants);CLIENT</DefineConstants>
+    <GameDir Condition="'$(ClientGameDir)' != ''">$(ClientGameDir)</GameDir>
+    <Managed>$(GameDir)\A Township Tale_Data\Managed\</Managed>
+    <MelonLoaderDir>$(GameDir)\MelonLoader\net35\</MelonLoaderDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\Client\**\*.cs" />
+    <Reference Include="Alta.Singletons" HintPath="$(Managed)Alta.Singletons.dll" Private="false" />
+    <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(Managed)UnityEngine.ScreenCaptureModule.dll" Private="false" />
+  </ItemGroup>
+
+</Project>

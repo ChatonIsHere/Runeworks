@@ -1,0 +1,216 @@
+using Alta.Utilities;
+using UnityEngine;
+
+namespace Runeworks;
+
+// Where the local player's eyes are, for things that turn to face them.
+internal static class Eye
+{
+    public static Transform Now =>
+        PlayerController.Current != null && PlayerController.Current.Head != null ? PlayerController.Current.Head
+        : Camera.main != null ? Camera.main.transform : null;
+}
+
+// A small spinning rune circle hovering just above what it follows (a cue on a hand, a halo over a head): 16 cm
+// across times Scale. It holds until stopped when Duration is negative.
+internal sealed class RuneHalo : Effect
+{
+    private static readonly Color Default = new(0.55f, 0.85f, 1f, 1f);
+    private Transform _disc;
+    private Material _mat;
+    private Color _colour;
+
+    protected override void Build()
+    {
+        _colour = Options.ColorOr(Default);
+        if (Options.Duration == 0f) Length = 3f;
+        _mat = Own(Materials.Instance(Runes.Circle(string.IsNullOrEmpty(Options.Pattern) ? "futhark" : Options.Pattern), glow: true));
+        _disc = Child("halo", Own(Meshes.Flat(0.16f * Options.Scale)), _mat, new Vector3(0f, 0.08f * Options.Scale, 0f)).transform;
+        Apply();
+    }
+
+    public override bool Tick()
+    {
+        Apply();
+        return base.Tick();
+    }
+
+    private void Apply()
+    {
+        float fade = Envelope(0.25f, 0.4f);
+        _disc.localRotation = Quaternion.Euler(0f, -Age * 70f, 0f);
+        _disc.localScale = Vector3.one * (0.8f + 0.2f * fade) * (1f + 0.06f * Mathf.Sin(Age * 5f));
+        var c = _colour;
+        c.a *= fade * (0.8f + 0.2f * Mathf.Sin(Age * 5f));
+        Materials.SetColor(_mat, c);
+    }
+}
+
+// Marks a spot or a player (it follows them): a pulsing ring on the ground and, with a Pattern of 0-9, that number
+// floating above head height, turned to face whoever sees it. 8 s unless told otherwise.
+internal sealed class Marker : Effect
+{
+    private static readonly Color Default = new(1f, 0.82f, 0.35f, 1f);
+    private Transform _ring, _label;
+    private Material _ringMat, _shade, _labelMat;
+    private Color _colour;
+
+    protected override void Build()
+    {
+        _colour = Options.ColorOr(Default);
+        if (Options.Duration == 0f) Length = 8f;
+        var ring = Own(Meshes.Flat(1.4f * Options.Scale));
+        _shade = Own(Materials.Shade(Textures.Ring));
+        _ringMat = Own(Materials.Instance(Textures.Ring, glow: true));
+        Child("shade", ring, _shade, new Vector3(0f, 0.05f, 0f));
+        _ring = Child("ring", ring, _ringMat, new Vector3(0f, 0.06f, 0f)).transform;
+        if (!string.IsNullOrEmpty(Options.Pattern))
+        {
+            _labelMat = Own(Materials.Instance(Textures.Digit(Options.Pattern[0]), glow: true));
+            _label = Child("label", Own(Meshes.Upright(0.45f * Options.Scale)), _labelMat, new Vector3(0f, 2.3f, 0f)).transform;
+        }
+        AddLight(_colour, 3f * Options.Scale, 0.8f, perPixel: false);
+        Sound(SoundEffect.PopUI);
+        Apply();
+    }
+
+    public override bool Tick()
+    {
+        Apply();
+        return base.Tick();
+    }
+
+    private void Apply()
+    {
+        float fade = Envelope(0.2f, 0.5f);
+        float pulse = 0.85f + 0.15f * Mathf.Sin(Age * 4f);
+        _ring.localScale = Vector3.one * Mathf.Lerp(1.4f, 1f, Mathf.Clamp01(Age / 0.3f)) * pulse;
+        var c = _colour;
+        c.a *= fade;
+        Materials.SetColor(_ringMat, c);
+        Materials.SetColor(_shade, Materials.ShadeOf(_colour, 0.5f * fade));
+        if (_label == null) return;
+        _label.localPosition = new Vector3(0f, 2.3f + 0.05f * Mathf.Sin(Age * 2.5f), 0f);
+        // The quad reads right from its -Z side: point +Z away from the viewer, level.
+        if (Eye.Now is { } eye)
+        {
+            var away = Vector3.ProjectOnPlane(_label.position - eye.position, Vector3.up);
+            if (away.sqrMagnitude > 0.0001f) _label.rotation = Quaternion.LookRotation(away, Vector3.up);
+        }
+        Materials.SetColor(_labelMat, new Color(1f, 1f, 1f, fade));
+    }
+}
+
+// A glow round a player (it follows them): motes rising, a soft light and a faint ring at their feet. 6 s, or until
+// stopped when Duration is negative.
+internal sealed class Aura : Effect
+{
+    private static readonly Color Default = new(1f, 0.85f, 0.45f, 1f);
+    private Material _ringMat;
+    private Light _light;
+    private Color _colour;
+    private bool _stopped;
+
+    protected override void Build()
+    {
+        _colour = Options.ColorOr(Default);
+        if (Options.Duration == 0f) Length = 6f;
+        float s = Options.Scale;
+        Particles(_colour, new Color(_colour.r, _colour.g, _colour.b, 0f), 0, 1.2f, 2f, 0.1f, 0.4f, 0.18f * s, 0.05f, -0.35f,
+            shapeRadius: 0.45f * s, glow: true, texture: Textures.Spark, rate: 30f * s, height: 0.6f);
+        _ringMat = Own(Materials.Instance(Textures.Ring, glow: true));
+        Child("ring", Own(Meshes.Flat(1.3f * s)), _ringMat, new Vector3(0f, 0.05f, 0f));
+        _light = AddLight(_colour, 4f * s, 0f, perPixel: false);
+        Sound(SoundEffect.SkillOrbAcquire);
+    }
+
+    public override bool Tick()
+    {
+        float fade = Envelope(0.4f, 1.2f);
+        if (!_stopped && Length - Age < 1.2f)
+        {
+            _stopped = true;
+            StopEmitting();
+        }
+        var c = _colour;
+        c.a *= fade * (0.55f + 0.15f * Mathf.Sin(Age * 3f));
+        Materials.SetColor(_ringMat, c);
+        if (_light != null) _light.intensity = 1.2f * fade;
+        return base.Tick();
+    }
+
+    public override void Release(float fade = 0.6f) => base.Release(Mathf.Max(fade, 0f));
+}
+
+// A beam of light shot from the spot to Target (default: 10 m along Yaw): it reaches across fast, flares where it
+// lands, and fades.
+internal sealed class Ray : Effect
+{
+    private static readonly Color Default = new(0.7f, 0.9f, 1f, 1f);
+    private const float Reach = 0.12f;
+    private Transform _beam;
+    private Material _core, _glow;
+    private Color _colour;
+    private Vector3 _to;
+    private float _length;
+    private bool _landed;
+
+    protected override void Build()
+    {
+        _colour = Options.ColorOr(Default);
+        if (Options.Duration == 0f) Length = 0.8f;
+        _to = Options.Target ?? At + Root.transform.forward * 10f;
+        var line = _to - At;
+        _length = Mathf.Max(0.1f, line.magnitude);
+        _beam = new GameObject("ray").transform;
+        _beam.SetParent(Root.transform, false);
+        _beam.rotation = Quaternion.FromToRotation(Vector3.up, line.normalized);
+        _core = Own(Materials.Instance(Textures.Beam, glow: true));
+        _glow = Own(Materials.Instance(Textures.Beam, glow: true));
+        float w = Options.Scale;
+        foreach (var (mesh, mat) in new[]
+        {
+            (Own(Meshes.Tube(0.05f * w, 1f, 10, 1, Color.white, Color.white, 1f, 2f)), _core),
+            (Own(Meshes.Tube(0.16f * w, 1f, 14, 1, new Color(1f, 1f, 1f, 0.45f), new Color(1f, 1f, 1f, 0.45f), 2f, 3f)), _glow),
+        })
+        {
+            var go = new GameObject("tube");
+            go.transform.SetParent(_beam, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+        AddLight(_colour, 3f * w, 1.2f, perPixel: false);
+        Sound(SoundEffect.LightbeamShotEffect);
+        Apply();
+    }
+
+    public override bool Tick()
+    {
+        Apply();
+        return base.Tick();
+    }
+
+    private void Apply()
+    {
+        float reach = Mathf.Clamp01(Age / Reach);
+        float fade = Mathf.Clamp01((Length - Age) / 0.4f);
+        float thin = Mathf.Lerp(0.3f, 1f, fade);
+        _beam.localScale = new Vector3(thin, _length * reach, thin);
+        var c = _colour;
+        c.a = fade;
+        Materials.SetColor(_core, new Color(Mathf.Lerp(c.r, 1f, 0.6f), Mathf.Lerp(c.g, 1f, 0.6f), Mathf.Lerp(c.b, 1f, 0.6f), fade));
+        c.a = 0.7f * fade;
+        Materials.SetColor(_glow, c);
+        _core.mainTextureOffset = new Vector2(0f, -Age * 3f);
+        _glow.mainTextureOffset = new Vector2(0f, -Age * 2f);
+        if (!_landed && reach >= 1f)
+        {
+            _landed = true;
+            Sound(SoundEffect.LightbeamShotImpact, _to);
+            Fx.Show("shockwave", _to, Sub(new FxOptions { Color = _colour, Scale = 0.3f * Options.Scale, Duration = 0.5f }));
+        }
+    }
+}

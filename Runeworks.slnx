@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Runeworks.Client.csproj" />
+  <Project Path="Runeworks.Server.csproj" />
+</Solution>
