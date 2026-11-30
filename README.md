@@ -127,3 +127,7 @@ client can't send one.
 
 `dotnet build Runeworks.Client.csproj -c Release` and `Runeworks.Server.csproj`. `Local.props` names the game
 installs (`GameDir`, `ClientGameDir`).
+
+The build runs on GitHub Actions against [att-stubs](https://github.com/ChatonIsHere/att-stubs), and each push to main is released as `YY.M.N`.
+
+Icon: <a href="https://www.flaticon.com/free-icons/runes" title="runes icons">Runes icons created by Magnific - Flaticon</a>
