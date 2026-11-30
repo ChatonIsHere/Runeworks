@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/badge-256.png" width="128" alt=""></p>
+
 # Runeworks
 
 An effects library for A Township Tale mods: rune circles, beams of light, lightning and elemental bursts. A server
