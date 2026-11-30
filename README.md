@@ -6,9 +6,7 @@ own shaders, so it ships no asset bundles.
 
 ## Dependencies
 
-| Dependency | Where | | What for |
-| --- | --- | --- | --- |
-| [MelonLoader](https://github.com/LavaGang/MelonLoader) 0.7 | client and server | required | loading the mod |
+None.
 
 ## Who installs what
 
