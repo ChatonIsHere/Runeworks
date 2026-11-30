@@ -13,7 +13,9 @@ internal sealed class Hall : Effect
     {
         float r = Radius * Options.Scale;
         Child("floor", Own(Disc(r, 64)), Own(Materials.OneSided(Textures.Glass)), new Vector3(0f, 0.02f, 0f));
-        var floor = new GameObject("floor collider");
+        // Players only stand on the ground layers, so the floor and walls go on "Ground".
+        int ground = LayerMask.NameToLayer("Ground");
+        var floor = new GameObject("floor collider") { layer = ground >= 0 ? ground : 0 };
         floor.transform.SetParent(Root.transform, false);
         var box = floor.AddComponent<BoxCollider>();
         box.size = new Vector3(2f * r, 0.4f, 2f * r);
@@ -23,7 +25,7 @@ internal sealed class Hall : Effect
         for (int i = 0; i < Walls; i++)
         {
             float a = 2f * Mathf.PI * i / Walls;
-            var wall = new GameObject("wall");
+            var wall = new GameObject("wall") { layer = floor.layer };
             wall.transform.SetParent(Root.transform, false);
             wall.transform.localPosition = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (r - 0.2f) + Vector3.up * 1.25f;
             wall.transform.localRotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg + 90f, 0f);

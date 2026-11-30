@@ -132,7 +132,14 @@ public static class Fx
         };
         All.Add(p);
         Save();
-        foreach (var player in Given) Send(player, p);
+        // Everyone here gets it now (those Tick has already given the rest to, and anyone it hasn't reached yet).
+        foreach (var player in Player.AllPlayers.OfType<Player>())
+        {
+            if (player?.PlayerController == null) continue;
+            if (Given.Add(player))
+                foreach (var other in All) Send(player, other);
+            else Send(player, p);
+        }
     }
 
     public static bool Unplace(string key)
