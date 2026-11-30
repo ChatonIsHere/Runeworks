@@ -3,12 +3,8 @@ using UnityEngine;
 
 namespace Runeworks;
 
-// Lightning, drawn here only (moved here from Mjolnir, for any mod): a forked bolt from the sky, a bolt from one point
-// to another, arcs crackling round something (a flying hammer's head), and a burst of sparks. Line renderers with jagged points redrawn every few frames, and a short light.
-// Every effect ends on its own (or when its flight does) and is destroyed, so nothing builds up.
-// Kept cheap for VR: a full (per-pixel) light redraws everything in its range, so only one strike at a time has one;
-// crackles and sparks get per-vertex lights. At most MaxStrikes strikes at once, and a crackle is retuned in place
-// as its charge grows instead of being rebuilt.
+// Lightning for any mod: a bolt from the sky, a bolt between two points, arcs round a moving head, and sparks.
+// Line renderers rejagged every few frames; one per-pixel light at most, the rest per-vertex, all ending on their own.
 public static class Lightning
 {
     private static readonly Color Core = new(0.85f, 0.95f, 1f, 1f);
