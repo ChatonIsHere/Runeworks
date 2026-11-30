@@ -4,6 +4,12 @@ An effects library for A Township Tale mods: rune circles, beams of light, light
 mod calls `Fx.Play` and every nearby player's game draws it. Runeworks draws everything from code with the game's
 own shaders, so it ships no asset bundles.
 
+## Dependencies
+
+| Dependency | Where | | What for |
+| --- | --- | --- | --- |
+| [MelonLoader](https://github.com/LavaGang/MelonLoader) 0.7 | client and server | required | loading the mod |
+
 ## Who installs what
 
 - **The server** runs Runeworks.Server, next to any mod that uses it.
