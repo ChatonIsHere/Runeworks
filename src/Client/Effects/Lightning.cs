@@ -160,7 +160,7 @@ public static class Lightning
             e.Bolts.RemoveAt(e.Bolts.Count - 1);
             if (last.Line != null) Object.Destroy(last.Line.gameObject);
         }
-        while (e.Bolts.Count < arcs) AddBolt(e, head.position, head.position, 0.08f, 0.025f, 6);
+        while (e.Bolts.Count < arcs) AddBolt(e, Vector3.zero, Vector3.zero, 0.08f, 0.025f, 6, local: true);
         foreach (var b in e.Bolts)
         {
             b.Spread = 0.08f + 0.1f * charge;
@@ -224,14 +224,15 @@ public static class Lightning
         return new Effect { Root = root, Light = light, Intensity = intensity, Ends = seconds > 0f ? Time.time + seconds : 0f };
     }
 
-    private static void AddBolt(Effect e, Vector3 from, Vector3 to, float spread, float width, int points)
+    // local: points in the effect's own space, so the bolt moves with it (a crackle on a moving hammer).
+    private static void AddBolt(Effect e, Vector3 from, Vector3 to, float spread, float width, int points, bool local = false)
     {
         var go = new GameObject("bolt");
         go.transform.SetParent(e.Root.transform, false);
         var line = go.AddComponent<LineRenderer>();
         line.sharedMaterial = Material;
         line.positionCount = points;
-        line.useWorldSpace = true;
+        line.useWorldSpace = !local;
         line.startWidth = width;
         line.endWidth = width * 0.3f;
         line.startColor = Core;
@@ -265,13 +266,13 @@ public static class Lightning
     // Each arc jumps between random points round the head.
     private static void MoveCrackle(Effect e)
     {
-        var at = e.Follow.position;
-        e.Root.transform.position = at;
+        e.Root.transform.position = e.Follow.position;
         if (Time.time < e.NextJag) return;
+        // Offsets from the head (the root has no parent or turn), so the arcs ride along between re-picks.
         foreach (var b in e.Bolts)
         {
-            b.From = at + Random.insideUnitSphere * 0.12f;
-            b.To = at + Random.onUnitSphere * Random.Range(0.25f, e.Reach);
+            b.From = Random.insideUnitSphere * 0.12f;
+            b.To = Random.onUnitSphere * Random.Range(0.25f, e.Reach);
         }
     }
 }

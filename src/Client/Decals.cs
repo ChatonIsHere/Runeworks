@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Runeworks;
@@ -12,6 +13,8 @@ public static class Decals
 
     private static Mesh _quad;
     private static readonly Dictionary<string, Material> Scorches = new();
+    // Meshes already described in the log (once each).
+    private static readonly HashSet<string> Logged = new();
 
     // Burns `design` ("knot") onto `parent`: a square `size` metres across, centred at `localPosition`, facing out
     // along `localNormal`, the top of the design toward `localUp` (all in the parent's own space). Null on a headless
@@ -39,7 +42,8 @@ public static class Decals
 
     // Two marks on opposite flat sides of a blocky part, from its largest mesh's bounds: skipping the axis along
     // handleAxis (zero: guess) and the longer remaining one, the marks face across the shorter. They sit on the real
-    // surface where colliders show it. fill: share of the side covered. Null with no mesh.
+    // surface where colliders show it, and only as big as the face really is there. fill: share of that covered.
+    // Null with no mesh.
     public static Decal[] ScorchSides(Transform head, Vector3 handleAxis, float fill = 0.75f, string design = Runeworks.Scorches.KnotName)
     {
         if (head == null || ApplicationManager.IsHeadless) return null;
@@ -65,22 +69,87 @@ public static class Decals
             h = s == o1 ? o2 : o1;
         }
         var scale = t.lossyScale;
-        float size = 2f * Mathf.Min(e[h] * Mathf.Abs(scale[h]), e[s] * Mathf.Abs(scale[s])) * fill;
+        float most = 2f * Mathf.Min(e[h] * Mathf.Abs(scale[h]), e[s] * Mathf.Abs(scale[s]));
         // The design's top points away from the hand end.
         var up = Axis(h);
         if (handleAxis.sqrMagnitude > 1e-6f && Vector3.Dot(t.TransformDirection(up), handleAxis) > 0f) up = -up;
         var colliders = head.GetComponentsInChildren<Collider>();
+        var mesh = mf.sharedMesh;
+        var verts = mesh.isReadable ? mesh.vertices : null;
+        var tris = mesh.isReadable ? mesh.triangles : null;
         var marks = new List<Decal>(2);
         foreach (float side in new[] { 1f, -1f })
         {
             var normal = Axis(n) * side;
             var face = b.center + normal * e[n];
             var surface = Surface(colliders, t.TransformPoint(face), t.TransformDirection(normal).normalized, out var hit) ? t.InverseTransformPoint(hit) : face;
-            var mark = Scorch(t, new Vector3(b.center.x, b.center.y, b.center.z) + normal * Vector3.Dot(surface - b.center, normal), normal, up, size, design);
+            var centre = b.center + normal * Vector3.Dot(surface - b.center, normal);
+            // As big as fits on the face round the centre (a waisted head is narrower in the middle than its bounds).
+            float fit = Fit(t, verts, tris, colliders, centre, n, side, h, s, most);
+            if (side > 0f && Logged.Add(mesh.name)) Core.Log.Msg($"Knot on {head.name}: mesh {mesh.name} {(verts != null ? "readable" : "not readable")}, "
+                + $"{colliders.Length} collider(s), side {most:F3} m, fits {fit:F3} m.");
+            var mark = Scorch(t, centre, normal, up, fit * fill, design);
             if (mark != null) marks.Add(mark);
         }
         return marks.ToArray();
     }
+
+    // The largest square (metres across) centred at `centre` on the face facing `side` along axis n that the part
+    // covers everywhere: checked on a grid against the mesh's own face triangles when it's readable, else against
+    // its colliders.
+    private static float Fit(Transform t, Vector3[] verts, int[] tris, Collider[] colliders, Vector3 centre, int n, float side, int h, int s, float most)
+    {
+        var scale = t.lossyScale;
+        float perH = Mathf.Abs(scale[h]), perS = Mathf.Abs(scale[s]);
+        if (perH < 1e-6f || perS < 1e-6f) return most;
+        // The face's triangles, flattened onto the face (mesh space, axes h and s).
+        List<(Vector2 a, Vector2 b, Vector2 c)> face = null;
+        if (verts != null && tris != null)
+        {
+            float edge = side > 0f ? verts.Max(v => v[n]) : verts.Min(v => v[n]);
+            float tol = Mathf.Max(1e-4f, (verts.Max(v => v[n]) - verts.Min(v => v[n])) * 0.15f);
+            face = new List<(Vector2, Vector2, Vector2)>();
+            for (int i = 0; i + 2 < tris.Length; i += 3)
+            {
+                Vector3 a = verts[tris[i]], b = verts[tris[i + 1]], c = verts[tris[i + 2]];
+                if (Mathf.Abs(a[n] - edge) > tol || Mathf.Abs(b[n] - edge) > tol || Mathf.Abs(c[n] - edge) > tol) continue;
+                face.Add((new Vector2(a[h], a[s]), new Vector2(b[h], b[s]), new Vector2(c[h], c[s])));
+            }
+            if (face.Count == 0) face = null;
+        }
+        var outward = t.TransformDirection(Axis(n) * side).normalized;
+        bool Covered(float dh, float ds)
+        {
+            var p = centre + Axis(h) * dh + Axis(s) * ds;
+            if (face != null)
+            {
+                var q = new Vector2(p[h], p[s]);
+                return face.Any(f => Inside(q, f.a, f.b, f.c));
+            }
+            var world = t.TransformPoint(p);
+            return Surface(colliders, world, outward, out var hit) && Vector3.Dot(world - hit, outward) < 0.01f;
+        }
+        // Shrink in steps until a 7 by 7 grid over the square is all on the part.
+        for (float size = most; size > most * 0.2f; size *= 0.9f)
+        {
+            float halfH = size / 2f / perH, halfS = size / 2f / perS;
+            bool all = true;
+            for (int i = 0; i < 7 && all; i++)
+            for (int j = 0; j < 7 && all; j++)
+                all = Covered(halfH * (i / 3f - 1f), halfS * (j / 3f - 1f));
+            if (all) return size;
+        }
+        return most * 0.2f;
+    }
+
+    private static bool Inside(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+    {
+        float d1 = Cross(p, a, b), d2 = Cross(p, b, c), d3 = Cross(p, c, a);
+        bool neg = d1 < 0f || d2 < 0f || d3 < 0f, pos = d1 > 0f || d2 > 0f || d3 > 0f;
+        return !(neg && pos);
+    }
+
+    private static float Cross(Vector2 p, Vector2 a, Vector2 b) => (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y);
 
     // The part's outer surface along this line: a ray from just outside the bounds face, back in, against its own colliders.
     private static bool Surface(Collider[] colliders, Vector3 face, Vector3 outward, out Vector3 point)

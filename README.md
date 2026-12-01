@@ -33,8 +33,8 @@ None.
 | `marker` | A pulsing ring that follows a player (or stays on a spot), with a number 0-9 floating above them when `Pattern` is one. |
 | `aura` | Motes rising and a soft light round a player, following them. |
 | `bifrost-scorch` | A mark burnt into the ground where something powerful touched down: broken rings, nested loops and chevrons, lying on the ground's shape and stopping at ledges. Embers rise and its lines glow for the first few seconds, then it cools to char. Lasts 30 s, fading over the last 5. |
-| `bifrost-hall` | A round floor of rainbow glass with unseen walls, drawn from above only (place it high and nobody below sees it). Players can stand on it; dropped items fall through. Holds until removed: place it with `Fx.Place`. |
-| `bifrost` | The Bifrost as a column: a wide shaft of swirling rainbow, streaks rushing up it and rainbow motes drawn in from all round and swept up. 2.5 s by default. |
+| `bifrost-bridge` | A long bridge of rainbow glass (8 m by 120 m at scale 1, along the yaw) with unseen walls, drawn from above only (place it high and nobody below sees it). Players can stand on it; dropped items fall through. Holds until removed: place it with `Fx.Place`. |
+| `bifrost` | The Bifrost as a column: a wide shaft of swirling rainbow, streaks rushing up it and rainbow motes drawn in from all round and swept up. 2.5 s by default. Pattern `down` is an arrival: streaks and motes pour down it and dust puffs out at the foot. |
 
 Rune designs, passed as `Pattern`: `futhark` (the default), `heimdall`, `valknut`, `star6`, `star8`, `compass`,
 `spiral` and `frost`. They are symmetrical, built from the 24 Elder Futhark runes, rings, stars and knots, and drawn

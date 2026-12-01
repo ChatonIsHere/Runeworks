@@ -7,31 +7,42 @@ internal static class Textures
 {
     private static Texture2D _soft, _ring, _beam, _spark, _chunk, _glass;
 
-    // Rainbow glass for the Bifrost hall's floor: hue round the centre, pale in the middle, panes marked by faint rings,
-    // a brighter rim. Mostly see-through.
-    public static Texture2D Glass
+    // Rainbow glass for the Bifrost bridge, one pane of it: the rainbow runs across (red at one edge, violet at the
+    // other), a faint seam where panes meet, brighter edges. Mostly see-through. Repeats along the bridge.
+    public static Texture2D BridgeGlass
     {
         get
         {
             if (_glass != null) return _glass;
-            const int n = 256;
-            var px = new Color32[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+            const int w = 512, h = 128;
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
             {
-                float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f, r = Mathf.Sqrt(u * u + v * v);
-                float hue = Mathf.Repeat(Mathf.Atan2(v, u) / (2f * Mathf.PI), 1f);
-                var c = Color.HSVToRGB(hue, Mathf.Lerp(0.15f, 0.7f, Mathf.Clamp01(r * 1.3f)), 1f);
-                float pane = Mathf.Abs(Mathf.Repeat(r * 6f, 1f) - 0.5f) < 0.03f ? 0.25f : 0f;
-                float rim = Mathf.Clamp01((r - 0.9f) / 0.08f);
-                float a = r > 0.99f ? 0f : 0.32f + pane + 0.5f * rim;
-                px[y * n + x] = new Color32((byte)(c.r * 255f), (byte)(c.g * 255f), (byte)(c.b * 255f), (byte)(Mathf.Clamp01(a) * 255f));
+                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                var c = Color.HSVToRGB(u * 0.8f, 0.65f, 1f);
+                float edge = Mathf.Clamp01(1f - Mathf.Min(u, 1f - u) / 0.025f);
+                float seam = Mathf.Clamp01(1f - Mathf.Min(v, 1f - v) / 0.02f);
+                float a = 0.18f + 0.04f * Mathf.Sin(u * 40f + v * 6.283f) + 0.2f * seam + 0.4f * edge;
+                px[y * w + x] = new Color32((byte)(c.r * 255f), (byte)(c.g * 255f), (byte)(c.b * 255f), (byte)(Mathf.Clamp01(a) * 255f));
             }
-            _glass = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "Runeworks glass", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontUnloadUnusedAsset };
-            _glass.SetPixels32(px);
-            _glass.Apply(true, true);
+            _glass = Make("Runeworks bridge glass", w, h, px);
+            _glass.wrapModeU = TextureWrapMode.Clamp;
+            _glass.wrapModeV = TextureWrapMode.Repeat;
             return _glass;
         }
+    }
+
+    // Sharp at a distance and at a slant: mipmaps, trilinear and anisotropic filtering.
+    private static Texture2D Make(string name, int w, int h, Color32[] px)
+    {
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, true)
+        {
+            name = name, filterMode = FilterMode.Trilinear, anisoLevel = 8, hideFlags = HideFlags.DontUnloadUnusedAsset,
+        };
+        t.SetPixels32(px);
+        t.Apply(true, true);
+        return t;
     }
 
     public static Texture2D Soft

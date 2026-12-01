@@ -236,7 +236,7 @@ public static class Fx
         ["aura"] = () => new Aura(),
         ["bifrost-scorch"] = () => new GroundScorch(),
         ["bifrost"] = () => new Bifrost(),
-        ["bifrost-hall"] = () => new Hall(),
+        ["bifrost-bridge"] = () => new Bridge(),
     };
 
     private sealed class Pending

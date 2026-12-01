@@ -3,6 +3,7 @@ using UnityEngine;
 namespace Runeworks;
 
 // The Bifrost as a column: swirling rainbow from the sky to the ground, streaks and motes swept up it, a faint core.
+// Pattern "down" is an arrival: the motes and streaks pour down it instead, and dust puffs out at the foot.
 // 2.5 s by default (negative holds). Thins to a glow seen from inside. Scale: width (1 = 2 m radius).
 internal sealed class Bifrost : Effect
 {
@@ -60,7 +61,10 @@ internal sealed class Bifrost : Effect
         Apply();
     }
 
-    // Rainbow motes from all round the foot, pulled in and swept up the column; and a little dust off the ground.
+    private bool Down => Options.Pattern == "down";
+
+    // Rainbow motes from all round the foot, pulled in and swept up the column, and a little dust off the ground; or
+    // for an arrival, motes pouring down from above and dust pushed out.
     private void Motes(float w)
     {
         var rainbow = new Gradient();
@@ -71,18 +75,18 @@ internal sealed class Bifrost : Effect
             new GradientColorKey(new Color(0.4f, 0.7f, 1f), 0.8f), new GradientColorKey(new Color(0.8f, 0.45f, 1f), 1f),
         }, new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
         var motes = Particles(Color.white, Color.white, 0, 0.9f, 1.6f, 0f, 0f, 0.32f, 0.12f, 0f, shapeRadius: 3f * w,
-            glow: true, texture: Textures.Spark, rate: 140f * w, height: 0.3f);
+            glow: true, texture: Textures.Spark, rate: 140f * w, height: Down ? 16f * w : 0.3f);
         var main = motes.main;
         main.startColor = new ParticleSystem.MinMaxGradient(rainbow) { mode = ParticleSystemGradientMode.RandomColor };
         main.maxParticles = Mathf.CeilToInt(140f * w * 1.6f) + 20;
         var shape = motes.shape;
         shape.radiusThickness = 0.2f;
-        Sweep(motes, inward: 2.6f, up: 16f, swirl: 2.4f);
+        Sweep(motes, inward: Down ? 0.8f : 2.6f, up: Down ? -12f : 16f, swirl: 2.4f);
         var dust = Particles(new Color(0.85f, 0.78f, 0.65f, 0.7f), new Color(0.6f, 0.55f, 0.45f, 0f), 0, 0.8f, 1.4f, 0f, 0f, 0.22f, 0.1f, 0f,
             shapeRadius: 2.6f * w, glow: false, texture: Textures.Soft, rate: 50f * w, height: 0.1f);
         var dustShape = dust.shape;
         dustShape.radiusThickness = 0.3f;
-        Sweep(dust, inward: 2.2f, up: 4f, swirl: 1.6f);
+        Sweep(dust, inward: Down ? -3f : 2.2f, up: Down ? 1f : 4f, swirl: 1.6f);
     }
 
     private static void Sweep(ParticleSystem ps, float inward, float up, float swirl)
@@ -125,12 +129,13 @@ internal sealed class Bifrost : Effect
         Materials.SetColor(_outer, new Color(1f, 1f, 1f, Mathf.Min(1f, 0.8f * flash) * fade * inside));
         Materials.SetColor(_inner, new Color(1f, 1f, 1f, Mathf.Min(1f, 0.6f * flash) * fade * inside));
         Materials.SetColor(_core, new Color(1f, 1f, 1f, 0.35f * fade * inside));
-        // The bands of colour turn round the column, the two layers opposite ways, and the streaks rush up.
+        // The bands of colour turn round the column, the two layers opposite ways, and the streaks rush up (or down).
         Meshes.Rainbow(_meshes[0], _verts[0], _alphas[0], a * 0.25f, 0.05f, _cols[0]);
         Meshes.Rainbow(_meshes[1], _verts[1], _alphas[1], -a * 0.35f, 0.2f, _cols[1]);
-        _outer.mainTextureOffset = new Vector2(a * 0.12f, -a * 1.4f);
-        _inner.mainTextureOffset = new Vector2(-a * 0.18f, -a * 2.2f);
-        _core.mainTextureOffset = new Vector2(0f, -a * 3f);
+        float rush = Down ? a : -a;
+        _outer.mainTextureOffset = new Vector2(a * 0.12f, rush * 1.4f);
+        _inner.mainTextureOffset = new Vector2(-a * 0.18f, rush * 2.2f);
+        _core.mainTextureOffset = new Vector2(0f, rush * 3f);
         if (_light != null) _light.intensity = drop >= 1f ? 1.3f * fade * flash : 0f;
         if (!_landed && drop >= 1f)
         {
