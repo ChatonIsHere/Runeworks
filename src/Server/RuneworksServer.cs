@@ -31,7 +31,9 @@ public class RuneworksServer : MelonMod
 
     public override void OnUpdate()
     {
-        if (IsServer) Fx.Tick();
+        if (!IsServer) return;
+        Fx.Tick();
+        Core.Guard("rituals", Rituals.Tick);
     }
 }
 

@@ -1,0 +1,143 @@
+using System.Collections.Generic;
+using Alta.Networking;
+using UnityEngine;
+
+namespace Runeworks;
+
+// Longer effects made of the templates, timed on the server: start one and it plays itself out; cancel it and it
+// fizzles. Main thread only.
+public static class Rituals
+{
+    private sealed class Ritual
+    {
+        public uint Id;
+        public Vector3 Ground;
+        public Player Player;
+        public uint Item;
+        public string Pattern;
+        public Color Colour;
+        public float Start, Seconds;
+        public int Stage;
+        // Effects that hold until the ritual ends, and the crackles among them (they stop early, for the hush).
+        public readonly List<uint> Holding = new(), Sparks = new();
+    }
+
+    private static readonly Dictionary<uint, Ritual> Running = new();
+    private static readonly List<Ritual> Scratch = new();
+    private static uint _next;
+
+    public static int Count => Running.Count;
+
+    // An attunement over `seconds` (10 by design), scaled from these moments: sparks along the item (0), a rune circle
+    // burning into the ground round `ground` in the pattern and colour (0.2), runes rising round the player with a
+    // gust (0.4), the crackle growing (0.6), a hush with the circle flaring white (0.8), and at the end a lightning
+    // strike onto the item with a shockwave across the ground. `item` is the item's entity id (0: the player's head).
+    public static uint Attune(Vector3 ground, Player player, uint item, string pattern, Color colour, float seconds = 10f)
+    {
+        var r = new Ritual
+        {
+            Id = ++_next, Ground = ground, Player = player, Item = item, Pattern = pattern ?? "", Colour = colour,
+            Start = Time.time, Seconds = Mathf.Max(1f, seconds),
+        };
+        Running[r.Id] = r;
+        Step(r, 0f);
+        return r.Id;
+    }
+
+    public static bool IsRunning(uint id) => Running.ContainsKey(id);
+
+    // Breaks it off: the circles collapse with a fizzle.
+    public static void Cancel(uint id)
+    {
+        if (!Running.TryGetValue(id, out var r)) return;
+        End(r);
+        Fx.Play("smoke-puff", r.Ground, new FxOptions { Scale = 0.8f });
+        Fx.Play("sparks", ItemAt(r), new FxOptions { Color = r.Colour, Scale = 0.4f, Duration = 0.4f });
+    }
+
+    internal static void Tick()
+    {
+        if (Running.Count == 0) return;
+        Scratch.Clear();
+        Scratch.AddRange(Running.Values);
+        foreach (var r in Scratch)
+        {
+            if (r.Player?.PlayerController == null)
+            {
+                End(r);
+                continue;
+            }
+            Step(r, (Time.time - r.Start) / r.Seconds);
+        }
+        Scratch.Clear();
+    }
+
+    // Plays every stage whose moment has come.
+    private static void Step(Ritual r, float t)
+    {
+        while (r.Stage < Moments.Length && t >= Moments[r.Stage])
+        {
+            Play(r, r.Stage);
+            r.Stage++;
+        }
+    }
+
+    private static readonly float[] Moments = { 0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f };
+
+    private static void Play(Ritual r, int stage)
+    {
+        var hold = new FxOptions { Color = r.Colour, Duration = -1f };
+        switch (stage)
+        {
+            case 0:
+                r.Sparks.Add(Fx.Play("sparks", ItemAt(r), Follow(r, hold, 0.5f)));
+                break;
+            case 1:
+                r.Holding.Add(Fx.Play("rune-circle", r.Ground, new FxOptions { Color = r.Colour, Duration = -1f, Pattern = r.Pattern, Scale = 1.5f }));
+                break;
+            case 2:
+                r.Holding.Add(Fx.Play("rune-ring", r.Player, new FxOptions { Color = r.Colour, Duration = -1f, Pattern = r.Pattern }));
+                Fx.Play("wind-gust", r.Ground, new FxOptions { Scale = 1.2f });
+                break;
+            case 3:
+                r.Sparks.Add(Fx.Play("sparks", ItemAt(r), Follow(r, hold, 1.2f)));
+                break;
+            case 4:
+                // The hush: the crackle stops, and the circle flares white.
+                StopSparks(r);
+                Fx.Play("rune-circle", r.Ground, new FxOptions { Color = Color.white, Duration = r.Seconds * 0.2f + 0.5f, Pattern = r.Pattern, Scale = 1.55f, Silent = true });
+                break;
+            case 5:
+                var at = ItemAt(r);
+                Fx.Play("lightning", at, new FxOptions { Color = Color.Lerp(r.Colour, Color.white, 0.6f), Scale = 1.5f });
+                Fx.Play("shockwave", r.Ground, new FxOptions { Color = r.Colour, Scale = 2.5f, Duration = 1.2f });
+                Fx.Play("rune-circle", r.Ground, new FxOptions { Color = r.Colour, Duration = 3f, Pattern = r.Pattern, Scale = 1.5f, Silent = true });
+                End(r);
+                break;
+        }
+    }
+
+    private static FxOptions Follow(Ritual r, FxOptions o, float scale) =>
+        new() { Color = o.Color, Duration = o.Duration, Scale = scale, FollowEntity = r.Item };
+
+    private static void StopSparks(Ritual r)
+    {
+        foreach (uint h in r.Sparks) Fx.Stop(h);
+        r.Sparks.Clear();
+    }
+
+    private static void End(Ritual r)
+    {
+        StopSparks(r);
+        foreach (uint h in r.Holding) Fx.Stop(h);
+        r.Holding.Clear();
+        Running.Remove(r.Id);
+    }
+
+    private static Vector3 ItemAt(Ritual r)
+    {
+        if (r.Item != 0 && NetworkSceneManager.Current?.GetEntity(r.Item) is { } e && e != null) return e.transform.position;
+        var head = r.Player?.PlayerController?.Head;
+        return head != null ? head.position + Vector3.up * 0.4f : r.Ground;
+    }
+}
