@@ -6,7 +6,7 @@ namespace Runeworks;
 
 // Marks burnt onto things, for other mods: a flat scorch stuck to a Transform. It moves with the Transform and goes
 // when it does. Client only; main thread only.
-public static class Decals
+public static partial class Decals
 {
     // How far off the surface the mark sits, metres (enough not to flicker into it, too little to see the gap).
     private const float Lift = 0.0015f;
@@ -47,10 +47,8 @@ public static class Decals
     public static Decal[] ScorchSides(Transform head, Vector3 handleAxis, float fill = 0.75f, string design = Runeworks.Scorches.KnotName)
     {
         if (head == null || ApplicationManager.IsHeadless) return null;
-        var mf = Biggest(head);
-        if (mf == null) return null;
-        var t = mf.transform;
-        var b = mf.sharedMesh.bounds;
+        if (Biggest(head) is not { } found) return null;
+        var (b, mesh, t) = found;
         var e = b.extents;
         int h, n, s;
         if (handleAxis.sqrMagnitude > 1e-6f)
@@ -74,9 +72,9 @@ public static class Decals
         var up = Axis(h);
         if (handleAxis.sqrMagnitude > 1e-6f && Vector3.Dot(t.TransformDirection(up), handleAxis) > 0f) up = -up;
         var colliders = head.GetComponentsInChildren<Collider>();
-        var mesh = mf.sharedMesh;
-        var verts = mesh.isReadable ? mesh.vertices : null;
-        var tris = mesh.isReadable ? mesh.triangles : null;
+        var verts = mesh != null && mesh.isReadable ? mesh.vertices : null;
+        var tris = mesh != null && mesh.isReadable ? mesh.triangles : null;
+        string shape = mesh != null ? mesh.name : t.name;
         var marks = new List<Decal>(2);
         foreach (float side in new[] { 1f, -1f })
         {
@@ -86,7 +84,7 @@ public static class Decals
             var centre = b.center + normal * Vector3.Dot(surface - b.center, normal);
             // As big as fits on the face round the centre (a waisted head is narrower in the middle than its bounds).
             float fit = Fit(t, verts, tris, colliders, centre, n, side, h, s, most);
-            if (side > 0f && Logged.Add(mesh.name)) Core.Log.Msg($"Knot on {head.name}: mesh {mesh.name} {(verts != null ? "readable" : "not readable")}, "
+            if (side > 0f && Logged.Add(shape)) Core.Log.Msg($"Knot on {head.name}: mesh {shape} {(verts != null ? "readable" : "not readable")}, "
                 + $"{colliders.Length} collider(s), side {most:F3} m, fits {fit:F3} m.");
             var mark = Scorch(t, centre, normal, up, fit * fill, design);
             if (mark != null) marks.Add(mark);
@@ -169,21 +167,42 @@ public static class Decals
         return best < float.MaxValue;
     }
 
-    private static MeshFilter Biggest(Transform root)
+    // The part's shape: its largest shown mesh's bounds and the Transform it's drawn in (a plain mesh, or a skinned one),
+    // or, where its mesh can't be read (some forged parts), its largest box collider's. Null with neither; what it has
+    // is logged once.
+    private static (Bounds bounds, Mesh mesh, Transform t)? Biggest(Transform root)
     {
-        MeshFilter best = null;
+        (Bounds, Mesh, Transform)? best = null;
         float most = 0f;
-        foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
+        void Consider(Mesh mesh, Renderer r, Transform t)
         {
-            if (mf.sharedMesh == null || mf.GetComponent<Renderer>() is not { enabled: true }) continue;
-            if (mf.GetComponent<Decal>() != null || mf.transform.parent?.GetComponent<Decal>() != null) continue;
-            var size = Vector3.Scale(mf.sharedMesh.bounds.size, mf.transform.lossyScale);
+            if (mesh == null || r == null || !r.enabled || t.GetComponent<Decal>() != null || t.parent?.GetComponent<Decal>() != null) return;
+            var size = Vector3.Scale(mesh.bounds.size, t.lossyScale);
             float volume = Mathf.Abs(size.x * size.y * size.z);
-            if (volume > most)
+            if (volume <= most) return;
+            most = volume;
+            best = (mesh.bounds, mesh, t);
+        }
+        foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
+            Consider(mf.sharedMesh, mf.GetComponent<Renderer>(), mf.transform);
+        foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>())
+            Consider(smr.sharedMesh, smr, smr.transform);
+        if (best == null)
+            foreach (var box in root.GetComponentsInChildren<BoxCollider>())
             {
+                if (box.isTrigger) continue;
+                var size = Vector3.Scale(box.size, box.transform.lossyScale);
+                float volume = Mathf.Abs(size.x * size.y * size.z);
+                if (volume <= most) continue;
                 most = volume;
-                best = mf;
+                best = (new Bounds(box.center, box.size), null, box.transform);
             }
+        if (best == null && Logged.Add("none " + root.name))
+        {
+            var seen = new System.Text.StringBuilder();
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                seen.Append($" {r.GetType().Name} on {r.name} ({(r.enabled ? "on" : "off")}, {(r.gameObject.activeInHierarchy ? "active" : "inactive")});");
+            Core.Log.Msg($"No mesh to mark on {root.name}:{(seen.Length > 0 ? seen.ToString() : " no renderers")}");
         }
         return best;
     }

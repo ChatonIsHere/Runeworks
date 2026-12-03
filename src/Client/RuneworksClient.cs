@@ -49,6 +49,7 @@ public class RuneworksClient : MelonMod
         {
             int rune = i;
             Warmers.Enqueue(() => Runes.Single(rune));
+            Warmers.Enqueue(() => Scorches.Scorch(Scorches.RuneName(rune)));
         }
         LoggerInstance.Msg($"Runeworks {Core.Version} (client).");
     }

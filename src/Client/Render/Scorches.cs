@@ -6,9 +6,32 @@ namespace Runeworks;
 // texture for an ember or lightning glow over it.
 internal static class Scorches
 {
-    public const string KnotName = "knot", BifrostName = "bifrost";
+    public const string KnotName = "knot", BifrostName = "bifrost", RunePrefix = "rune:";
 
     private static Texture2D _knot, _knotLines, _bifrost, _bifrostLines;
+    private static Texture2D[] _runes, _runeLines;
+
+    // One rune's design name ("rune:0" is Fehu, in futhark order).
+    public static string RuneName(int rune) => RunePrefix + (((rune % Runes.Count) + Runes.Count) % Runes.Count);
+
+    private static bool IsRune(string design, out int rune)
+    {
+        rune = 0;
+        return design != null && design.StartsWith(RunePrefix, System.StringComparison.Ordinal)
+            && int.TryParse(design.Substring(RunePrefix.Length), out rune) && rune >= 0 && rune < Runes.Count;
+    }
+
+    // A rune cut into metal: one glyph filling the square, its strokes thick enough to read at a few centimetres.
+    private static void MakeRune(int rune)
+    {
+        _runes ??= new Texture2D[Runes.Count];
+        _runeLines ??= new Texture2D[Runes.Count];
+        if (_runes[rune] != null) return;
+        var c = new Canvas(128);
+        Runes.Glyph(c, rune, 0, 0, 1.7f, 0f, 0.17f);
+        _runes[rune] = c.Scorched("Runeworks scorch rune " + rune, 23 + rune);
+        _runeLines[rune] = c.ToTexture("Runeworks scorch rune lines " + rune);
+    }
 
     // The triquetra knot, interlaced with a circle: burnt into the sides of a bound hammer.
     public static Canvas KnotDrawing()
@@ -124,12 +147,22 @@ internal static class Scorches
 
     public static Texture2D Scorch(string design)
     {
+        if (IsRune(design, out int rune))
+        {
+            MakeRune(rune);
+            return _runes[rune];
+        }
         Make(design);
         return design == BifrostName ? _bifrost : _knot;
     }
 
     public static Texture2D Lines(string design)
     {
+        if (IsRune(design, out int rune))
+        {
+            MakeRune(rune);
+            return _runeLines[rune];
+        }
         Make(design);
         return design == BifrostName ? _bifrostLines : _knotLines;
     }
@@ -137,7 +170,8 @@ internal static class Scorches
     // Both textures of a design, drawn once (warmed at start, one a frame).
     public static void Make(string design)
     {
-        if (design == BifrostName)
+        if (IsRune(design, out int rune)) MakeRune(rune);
+        else if (design == BifrostName)
         {
             if (_bifrost != null) return;
             var c = BifrostDrawing();
