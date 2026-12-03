@@ -170,7 +170,7 @@ public static partial class Decals
     // The part's shape: its largest shown mesh's bounds and the Transform it's drawn in (a plain mesh, or a skinned one),
     // or, where its mesh can't be read (some forged parts), its largest box collider's. Null with neither; what it has
     // is logged once.
-    private static (Bounds bounds, Mesh mesh, Transform t)? Biggest(Transform root)
+    internal static (Bounds bounds, Mesh mesh, Transform t)? Biggest(Transform root)
     {
         (Bounds, Mesh, Transform)? best = null;
         float most = 0f;
