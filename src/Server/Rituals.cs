@@ -46,6 +46,23 @@ public static class Rituals
 
     public static bool IsRunning(uint id) => Running.ContainsKey(id);
 
+    // A forging rite taking: lightning down onto the anvil, a flash in the colour, a small shockwave and a rune circle
+    // burnt round it. Bigger with `scale` (a legendary's is about 2).
+    public static void Forge(Vector3 anvil, Color colour, float scale = 1f)
+    {
+        Fx.Play("lightning", anvil, new FxOptions { Color = Color.Lerp(colour, Color.white, 0.5f), Scale = scale });
+        Fx.Play("arcane-burst", anvil + Vector3.up * 0.2f, new FxOptions { Color = colour, Scale = 0.6f * scale });
+        Fx.Play("shockwave", anvil, new FxOptions { Color = colour, Scale = 0.8f * scale, Duration = 0.8f });
+        Fx.Play("rune-circle", anvil, new FxOptions { Color = colour, Duration = 2.5f, Scale = 0.5f * scale, Silent = true });
+    }
+
+    // A rite that didn't take: a spark and a puff of smoke, no lightning.
+    public static void Fizzle(Vector3 at)
+    {
+        Fx.Play("sparks", at, new FxOptions { Color = new Color(1f, 0.6f, 0.25f), Scale = 0.3f, Duration = 0.3f });
+        Fx.Play("smoke-puff", at, new FxOptions { Scale = 0.4f });
+    }
+
     // Breaks it off: the circles collapse with a fizzle.
     public static void Cancel(uint id)
     {
