@@ -297,3 +297,61 @@ internal sealed class Seen : Effect
         return _diamond;
     }
 }
+
+// A trail behind what it follows: the way it went, as a line along the ground fading toward its oldest end (Ullr's
+// hunt). Points are added as it moves, at most every 0.25 s and 0.3 m apart, up to the last 160. Holds until stopped
+// when Duration is negative.
+internal sealed class Trail : Effect
+{
+    private static readonly Color Default = new(0.7f, 0.9f, 1f, 1f);
+    private const int MostPoints = 160;
+    private readonly System.Collections.Generic.List<Vector3> _points = new();
+    private LineRenderer _line;
+    private Material _mat;
+    private Color _colour;
+    private float _nextPoint;
+
+    protected override void Build()
+    {
+        _colour = Options.ColorOr(Default);
+        if (Options.Duration == 0f) Length = 30f;
+        _mat = Own(Materials.Instance(Textures.Ring, glow: true));
+        _line = Root.AddComponent<LineRenderer>();
+        _line.useWorldSpace = true;
+        _line.sharedMaterial = _mat;
+        _line.widthMultiplier = 0.12f * Options.Scale;
+        _line.numCapVertices = 2;
+        _line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        _line.receiveShadows = false;
+        _points.Add(At + Vector3.up * 0.1f);
+        Apply();
+    }
+
+    public override bool Tick()
+    {
+        if (Time.time >= _nextPoint)
+        {
+            _nextPoint = Time.time + 0.25f;
+            var p = At + Vector3.up * 0.1f;
+            if ((p - _points[_points.Count - 1]).sqrMagnitude >= 0.09f)
+            {
+                _points.Add(p);
+                if (_points.Count > MostPoints) _points.RemoveAt(0);
+            }
+        }
+        Apply();
+        return base.Tick();
+    }
+
+    private void Apply()
+    {
+        float fade = Envelope(0.3f, 1f);
+        _line.positionCount = _points.Count;
+        for (int i = 0; i < _points.Count; i++) _line.SetPosition(i, _points[i]);
+        var head = _colour;
+        head.a *= fade;
+        _line.startColor = new Color(head.r, head.g, head.b, 0f);
+        _line.endColor = head;
+        Materials.SetColor(_mat, Color.white);
+    }
+}

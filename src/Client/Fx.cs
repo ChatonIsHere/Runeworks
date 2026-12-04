@@ -236,6 +236,7 @@ public static class Fx
         ["marker"] = () => new Marker(),
         ["aura"] = () => new Aura(),
         ["seen"] = () => new Seen(),
+        ["trail"] = () => new Trail(),
         ["bifrost-scorch"] = () => new GroundScorch(),
         ["bifrost"] = () => new Bifrost(),
         ["bifrost-bridge"] = () => new Bridge(),
