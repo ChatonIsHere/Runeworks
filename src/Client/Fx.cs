@@ -237,7 +237,9 @@ public static class Fx
         ["aura"] = () => new Aura(),
         ["seen"] = () => new Seen(),
         ["trail"] = () => new Trail(),
+        ["beacon"] = () => new Beacon(),
         ["bifrost-scorch"] = () => new GroundScorch(),
+        ["earth-crack"] = () => new GroundScorch(Scorches.CracksName),
         ["bifrost"] = () => new Bifrost(),
         ["bifrost-bridge"] = () => new Bridge(),
     };

@@ -6,9 +6,9 @@ namespace Runeworks;
 // texture for an ember or lightning glow over it.
 internal static class Scorches
 {
-    public const string KnotName = "knot", BifrostName = "bifrost", RunePrefix = "rune:";
+    public const string KnotName = "knot", BifrostName = "bifrost", CracksName = "cracks", RunePrefix = "rune:";
 
-    private static Texture2D _knot, _knotLines, _bifrost, _bifrostLines;
+    private static Texture2D _knot, _knotLines, _bifrost, _bifrostLines, _cracks, _cracksLines;
     private static Texture2D[] _runes, _runeLines;
 
     // One rune's design name ("rune:0" is Fehu, in futhark order).
@@ -145,6 +145,38 @@ internal static class Scorches
         c.Polyline(pts, w);
     }
 
+    // Ground split by a blow from above (a pick slammed down): jagged cracks running out from the middle, thinning as
+    // they go, some forking, over a scuffed patch.
+    public static Canvas CracksDrawing()
+    {
+        var c = new Canvas(512);
+        var rng = new System.Random(7);
+        c.Disc(0, 0, 0.35f, 0.25f, 0.5f);
+        for (int k = 0; k < 9; k++)
+        {
+            float a = (k + (float)rng.NextDouble() * 0.6f) / 9f * 2f * Mathf.PI;
+            Crack(c, rng, 0f, 0f, a, 0.55f + 0.4f * (float)rng.NextDouble(), 0.045f, 2);
+        }
+        return c;
+    }
+
+    // One crack from (x, y) along angle a, `length` long, `width` at its start, wandering and forking `forks` deep.
+    private static void Crack(Canvas c, System.Random rng, float x, float y, float a, float length, float width, int forks)
+    {
+        const int steps = 6;
+        for (int i = 0; i < steps; i++)
+        {
+            a += ((float)rng.NextDouble() - 0.5f) * 0.9f;
+            float step = length / steps, w = width * (1f - i / (float)steps) + 0.006f;
+            float nx = x + Mathf.Cos(a) * step, ny = y + Mathf.Sin(a) * step;
+            c.Line(x, y, nx, ny, w);
+            x = nx;
+            y = ny;
+            if (forks > 0 && i >= 1 && i <= 3 && rng.NextDouble() < 0.35)
+                Crack(c, rng, x, y, a + (rng.NextDouble() < 0.5 ? -1f : 1f) * (0.5f + 0.4f * (float)rng.NextDouble()), length * 0.45f, w * 0.8f, forks - 1);
+        }
+    }
+
     public static Texture2D Scorch(string design)
     {
         if (IsRune(design, out int rune))
@@ -153,7 +185,7 @@ internal static class Scorches
             return _runes[rune];
         }
         Make(design);
-        return design == BifrostName ? _bifrost : _knot;
+        return design == BifrostName ? _bifrost : design == CracksName ? _cracks : _knot;
     }
 
     public static Texture2D Lines(string design)
@@ -164,7 +196,7 @@ internal static class Scorches
             return _runeLines[rune];
         }
         Make(design);
-        return design == BifrostName ? _bifrostLines : _knotLines;
+        return design == BifrostName ? _bifrostLines : design == CracksName ? _cracksLines : _knotLines;
     }
 
     // Both textures of a design, drawn once (warmed at start, one a frame).
@@ -177,6 +209,13 @@ internal static class Scorches
             var c = BifrostDrawing();
             _bifrost = c.Scorched("Runeworks scorch bifrost", 11);
             _bifrostLines = c.ToTexture("Runeworks scorch bifrost lines");
+        }
+        else if (design == CracksName)
+        {
+            if (_cracks != null) return;
+            var c = CracksDrawing();
+            _cracks = c.Scorched("Runeworks scorch cracks", 13);
+            _cracksLines = c.ToTexture("Runeworks scorch cracks lines");
         }
         else
         {

@@ -4,9 +4,14 @@ namespace Runeworks;
 
 // A mark burnt into the ground where something powerful touched down (the Bifrost): rings, runes and a knot, lying on
 // the ground's shape. The lines glow like embers for the first few seconds and cool; the whole mark fades over its last
-// five. 30 s unless told otherwise (negative: held until stopped). Pattern: "bifrost" (the only design so far).
+// five. 30 s unless told otherwise (negative: held until stopped). The design: the Bifrost's ("bifrost-scorch") or
+// cracks split into the ground ("earth-crack", amber, 12 s).
 internal sealed class GroundScorch : Effect
 {
+    private readonly string _design;
+
+    public GroundScorch(string design = Scorches.BifrostName) => _design = design;
+
     // The mark's radius at Scale 1, metres (a beam's light reaches as far).
     public const float Radius = 1.6f;
     private static readonly Color Ember = new(1f, 0.45f, 0.12f, 1f);
@@ -19,9 +24,10 @@ internal sealed class GroundScorch : Effect
 
     protected override void Build()
     {
-        if (Options.Duration == 0f) Length = 30f;
+        bool cracks = _design == Scorches.CracksName;
+        if (Options.Duration == 0f) Length = cracks ? 12f : 30f;
         float radius = Radius * Options.Scale;
-        _colour = Options.ColorOr(Ember);
+        _colour = Options.ColorOr(cracks ? new Color(1f, 0.7f, 0.25f, 1f) : Ember);
         var mesh = Own(Meshes.GroundDisc(At, radius, 10, 48, out var polar));
         var uvs = new Vector2[polar.Length];
         Meshes.SetDiscUVs(mesh, polar, 0f, 1f, uvs);
@@ -32,8 +38,8 @@ internal sealed class GroundScorch : Effect
         for (int i = 0; i < verts.Length; i++)
             colours[i] = new Color(1f, 1f, 1f, 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f * Options.Scale, 0.6f * Options.Scale, Mathf.Abs(verts[i].y))));
         mesh.colors = colours;
-        _scorch = Own(new Material(Decals.ScorchMaterial(Scorches.BifrostName)));
-        _ember = Own(Materials.Instance(Scorches.Lines(Scorches.BifrostName), glow: true));
+        _scorch = Own(new Material(Decals.ScorchMaterial(_design)));
+        _ember = Own(Materials.Instance(Scorches.Lines(_design), glow: true));
         // Just under anything glowing drawn on the same spot (a rune circle), and a hair above it so they don't flicker.
         Child("scorch", mesh, _scorch, new Vector3(0f, -0.005f, 0f));
         _emberRenderer = Child("embers", mesh, _ember).GetComponent<Renderer>();

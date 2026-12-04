@@ -264,7 +264,7 @@ internal sealed class Seen : Effect
 
     // The built-in colour shader with its depth test off and drawn last, so walls don't hide it; the alpha shader when
     // the build lacks it (then walls do).
-    private static Material Through()
+    internal static Material Through()
     {
         if (!_looked)
         {
@@ -353,5 +353,109 @@ internal sealed class Trail : Effect
         _line.startColor = new Color(head.r, head.g, head.b, 0f);
         _line.endColor = head;
         Materials.SetColor(_mat, Color.white);
+    }
+}
+
+// A destination beacon, for whoever shows it in their own game: a light pillar and the place's name (Pattern) over it,
+// seen through walls and terrain. Strength 0.5 or more lights it: wider and brighter. However far, it's drawn within
+// DrawWithin (nearer and smaller, the same in view) so the view distance doesn't cut it off, and the name keeps a
+// readable size. 8 s unless told otherwise. Far beacons want a long Duration and Fx.Stop, not a negative one: held
+// effects are only drawn near the player.
+internal sealed class Beacon : Effect
+{
+    private const float Height = 40f, Radius = 0.5f, DrawWithin = 300f, NameAngle = 0.025f, NameMeters = 0.75f;
+    private static readonly Color Default = new(0.45f, 0.95f, 1f, 1f);
+    private static Font _font;
+    private static bool _fontLooked;
+    private Transform _pillar, _name;
+    private Material _mat;
+    private TextMesh _text;
+    private Color _colour;
+    private bool _lit;
+
+    protected override void Build()
+    {
+        _colour = Options.ColorOr(Default);
+        _lit = Options.Strength >= 0.5f;
+        if (Options.Duration == 0f) Length = 8f;
+        _mat = Own(Seen.Through());
+        var tube = Own(Meshes.Tube(Radius, Height, 16, 4, Color.white, new Color(1f, 1f, 1f, 0f), 1f, 1f));
+        _pillar = Child("pillar", tube, _mat).transform;
+        if (!string.IsNullOrEmpty(Options.Pattern) && Font() is { } font)
+        {
+            var go = new GameObject("name");
+            go.transform.SetParent(Root.transform, false);
+            _text = go.AddComponent<TextMesh>();
+            _text.font = font;
+            _text.text = Options.Pattern;
+            _text.fontSize = 64;
+            // A glyph line NameMeters tall at scale 1.
+            _text.characterSize = NameMeters * 10f / 64f;
+            _text.anchor = TextAnchor.LowerCenter;
+            _text.alignment = TextAlignment.Center;
+            // The font's own material draws on top of everything (the built-in text shader doesn't test depth).
+            var r = go.GetComponent<MeshRenderer>();
+            r.sharedMaterial = font.material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            _name = go.transform;
+        }
+        if (_lit) Sound(SoundEffect.PopUI);
+        Apply();
+    }
+
+    public override bool Tick()
+    {
+        Apply();
+        return base.Tick();
+    }
+
+    private void Apply()
+    {
+        float fade = Envelope(0.15f, 0.3f);
+        float shown = 1f, near = DrawWithin;
+        if (Eye.Now is { } eye)
+        {
+            var to = At - eye.position;
+            float d = to.magnitude;
+            shown = d > DrawWithin ? DrawWithin / d : 1f;
+            near = Mathf.Min(d, DrawWithin);
+            Root.transform.position = eye.position + to * shown;
+            Root.transform.localScale = Vector3.one * shown;
+            if (_name != null)
+            {
+                // The quad reads right from its -Z side: point +Z away from the viewer, level.
+                var away = Vector3.ProjectOnPlane(_name.position - eye.position, Vector3.up);
+                if (away.sqrMagnitude > 0.0001f) _name.rotation = Quaternion.LookRotation(away, Vector3.up);
+            }
+        }
+        // Wide enough to see far off (wider lit), the name the same size in view: both in world metres where it's drawn.
+        float width = Mathf.Max(1f, near * 0.004f / Radius) * (_lit ? 2f : 1f) / shown;
+        _pillar.localScale = new Vector3(width, 1f, width);
+        float pulse = _lit ? 0.85f + 0.15f * Mathf.Sin(Age * 5f) : 1f;
+        var c = _colour;
+        c.a *= fade * (_lit ? 0.9f : 0.5f) * pulse;
+        Materials.SetColor(_mat, c);
+        if (_name == null) return;
+        float tall = Mathf.Max(NameMeters, near * NameAngle);
+        _name.localScale = Vector3.one * (tall / NameMeters / shown);
+        _name.localPosition = new Vector3(0f, Mathf.Min(8f / shown, Height * 0.5f), 0f);
+        _text.color = new Color(1f, 1f, 1f, fade * (_lit ? 1f : 0.7f));
+    }
+
+    // The game's built-in font (its name changed in later Unity versions), or the system's Arial.
+    private static Font Font()
+    {
+        if (_fontLooked) return _font;
+        _fontLooked = true;
+        foreach (var name in new[] { "Arial.ttf", "LegacyRuntime.ttf" })
+        {
+            try { _font = Resources.GetBuiltinResource<Font>(name); }
+            catch (System.Exception) { _font = null; }
+            if (_font != null) return _font;
+        }
+        _font = UnityEngine.Font.CreateDynamicFontFromOSFont("Arial", 64);
+        if (_font == null) Core.Log.Msg("No font for beacon names: beacons show without them.");
+        return _font;
     }
 }

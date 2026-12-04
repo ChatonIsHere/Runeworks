@@ -12,6 +12,7 @@
   <ItemGroup>
     <Compile Include="src\Client\**\*.cs" />
     <Reference Include="Alta.Singletons" HintPath="$(Managed)Alta.Singletons.dll" Private="false" />
+    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(Managed)UnityEngine.TextRenderingModule.dll" Private="false" />
     <Reference Include="UnityEngine.ScreenCaptureModule" HintPath="$(Managed)UnityEngine.ScreenCaptureModule.dll" Private="false" />
   </ItemGroup>
 
