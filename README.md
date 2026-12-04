@@ -27,11 +27,13 @@ None.
 | `ray` | A beam of light shot from the spot to `Target`; it flares where it lands. |
 | `lightning` | A bolt from the sky (Mjolnir's). |
 | `sparks` | A crackle of electricity at a point. |
+| `arc` | A crackling bolt held from the point to `Target` (2 s, or `Duration`): a lightning wall along a path. |
 | `shockwave` | A ring sweeping out across the ground. |
 | `fire-burst`, `frost-burst`, `arcane-burst`, `holy-light`, `smoke-puff` | Elemental bursts. Frost lays a frost circle and holy raises a floating star. |
 | `water-splash`, `poison-cloud`, `nature-bloom`, `earth-shards`, `wind-gust` | More elements: a splash with a ripple, a lingering green cloud, leaves and motes over a spiral circle, clods thrown from a cracking ring, and a gust blowing the way `Yaw` faces. |
 | `marker` | A pulsing ring that follows a player (or stays on a spot), with a number 0-9 floating above them when `Pattern` is one. |
 | `aura` | Motes rising and a soft light round a player, following them. |
+| `seen` | A small diamond over what it follows, seen through walls and terrain (Heimdall's sight). Holds until stopped with a negative `Duration`. |
 | `bifrost-scorch` | A mark burnt into the ground where something powerful touched down: broken rings, nested loops and chevrons, lying on the ground's shape and stopping at ledges. Embers rise and its lines glow for the first few seconds, then it cools to char. Lasts 30 s, fading over the last 5. |
 | `bifrost-bridge` | A long bridge of rainbow glass (8 m by 120 m at scale 1, along the yaw) with unseen walls, drawn from above only (place it high and nobody below sees it). Players can stand on it; dropped items fall through. Holds until removed: place it with `Fx.Place`. |
 | `bifrost` | The Bifrost as a column: a wide shaft of swirling rainbow, streaks rushing up it and rainbow motes drawn in from all round and swept up. 2.5 s by default. Pattern `down` is an arrival: streaks and motes pour down it and dust puffs out at the foot. |

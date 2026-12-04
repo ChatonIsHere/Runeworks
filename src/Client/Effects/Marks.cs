@@ -214,3 +214,86 @@ internal sealed class Ray : Effect
         }
     }
 }
+
+// A small diamond over what it follows, drawn through walls and terrain (Heimdall's sight: who's near, behind cover).
+// It sits just over the top of the followed thing's renderers, spins slowly and pulses. Holds until stopped when
+// Duration is negative.
+internal sealed class Seen : Effect
+{
+    private static readonly Color Default = new(1f, 0.55f, 0.35f, 1f);
+    private static Mesh _diamond;
+    private static Shader _through;
+    private static bool _looked;
+    private Transform _gem;
+    private Material _mat;
+    private Color _colour;
+
+    protected override void Build()
+    {
+        _colour = Options.ColorOr(Default);
+        if (Options.Duration == 0f) Length = 3f;
+        _mat = Own(Through());
+        float over = 2.2f;
+        if (Options.Follow != null)
+        {
+            // Just over the top of what it follows (a big creature's diamond sits higher), found once.
+            var renderers = Options.Follow.GetComponentsInChildren<Renderer>();
+            float top = float.MinValue;
+            foreach (var r in renderers) if (r.enabled && r is MeshRenderer or SkinnedMeshRenderer) top = Mathf.Max(top, r.bounds.max.y);
+            if (top > float.MinValue) over = Mathf.Clamp(top - Options.Follow.position.y, 0.3f, 8f) + 0.35f;
+        }
+        _gem = Child("seen", Diamond(), _mat, new Vector3(0f, over, 0f)).transform;
+        _gem.localScale = Vector3.one * Options.Scale;
+        Apply();
+    }
+
+    public override bool Tick()
+    {
+        Apply();
+        return base.Tick();
+    }
+
+    private void Apply()
+    {
+        float fade = Envelope(0.2f, 0.3f);
+        _gem.localRotation = Quaternion.Euler(0f, Age * 90f, 0f);
+        var c = _colour;
+        c.a *= fade * (0.75f + 0.25f * Mathf.Sin(Age * 4f));
+        Materials.SetColor(_mat, c);
+    }
+
+    // The built-in colour shader with its depth test off and drawn last, so walls don't hide it; the alpha shader when
+    // the build lacks it (then walls do).
+    private static Material Through()
+    {
+        if (!_looked)
+        {
+            _looked = true;
+            _through = Shader.Find("Hidden/Internal-Colored");
+            if (_through == null) Core.Log.Msg("No Hidden/Internal-Colored shader in this build: seen marks hide behind walls.");
+        }
+        if (_through == null) return Materials.Instance(Textures.Ring, glow: true);
+        var m = new Material(_through) { hideFlags = HideFlags.DontSave, renderQueue = 4000 };
+        m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        m.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+        m.SetInt("_ZWrite", 0);
+        m.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
+        return m;
+    }
+
+    // An octahedron 0.18 m wide and 0.3 m tall, shared by every seen mark.
+    private static Mesh Diamond()
+    {
+        if (_diamond != null) return _diamond;
+        const float w = 0.09f, h = 0.15f;
+        var v = new[] { new Vector3(0, h, 0), new Vector3(w, 0, 0), new Vector3(0, 0, w), new Vector3(-w, 0, 0), new Vector3(0, 0, -w), new Vector3(0, -h, 0) };
+        _diamond = new Mesh
+        {
+            name = "Runeworks diamond", hideFlags = HideFlags.DontUnloadUnusedAsset, vertices = v,
+            triangles = new[] { 0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 1, 4, 5, 1, 2, 5, 2, 3, 5, 3, 4, 5, 4, 1 },
+        };
+        _diamond.RecalculateNormals();
+        return _diamond;
+    }
+}

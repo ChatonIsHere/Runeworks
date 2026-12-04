@@ -26,6 +26,34 @@ internal sealed class LightningEffect : Effect
     }
 }
 
+// A crackling bolt held from where it plays to Target: a lightning wall along a path (Runeforged's Thunder cleave).
+// 2 s unless told otherwise.
+internal sealed class ArcEffect : Effect
+{
+    private static uint _keys = 0x70000000u;
+    private uint _key;
+
+    protected override void Build()
+    {
+        _key = _keys++;
+        if (Options.Duration == 0f) Length = 2f;
+        if (!Options.Silent) Sound(SoundEffect.StingerCast);
+    }
+
+    public override bool Tick()
+    {
+        bool on = base.Tick();
+        if (on) Lightning.Arc(_key, At, Options.Target ?? At + Vector3.up);
+        return on;
+    }
+
+    public override void End()
+    {
+        Lightning.StopArc(_key);
+        base.End();
+    }
+}
+
 // A ring sweeping out across the ground, following its shape.
 internal sealed class Shockwave : Effect
 {
