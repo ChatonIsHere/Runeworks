@@ -170,13 +170,15 @@ public static partial class Decals
     // The part's shape: its largest shown mesh's bounds and the Transform it's drawn in (a plain mesh, or a skinned one),
     // or, where its mesh can't be read (some forged parts), its largest box collider's. Null with neither; what it has
     // is logged once.
-    internal static (Bounds bounds, Mesh mesh, Transform t)? Biggest(Transform root)
+    internal static (Bounds bounds, Mesh mesh, Transform t)? Biggest(Transform root, bool ownOnly = false)
     {
         (Bounds, Mesh, Transform)? best = null;
         float most = 0f;
+        var own = ownOnly ? root.GetComponentInParent<Alta.Crafting.CraftingPart>() : null;
         void Consider(Mesh mesh, Renderer r, Transform t)
         {
             if (mesh == null || r == null || !r.enabled || t.GetComponent<Decal>() != null || t.parent?.GetComponent<Decal>() != null) return;
+            if (own != null && t.GetComponentInParent<Alta.Crafting.CraftingPart>() != own) return;
             var size = Vector3.Scale(mesh.bounds.size, t.lossyScale);
             float volume = Mathf.Abs(size.x * size.y * size.z);
             if (volume <= most) return;

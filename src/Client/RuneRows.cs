@@ -17,12 +17,14 @@ public static partial class Decals
     // own mark that can glow and flare on its own, and `bands` thin rows of small runes across the face at the hand end
     // (a legendary's ranks). handleAxis (world, toward the hand; zero: guess) says which way the part is held: the
     // faces are the pair across the part's thinner side that doesn't face the hand. otherFaces takes the other pair
-    // (the faces another mark already uses). fill: share of the face's length the row may take. Null with no mesh, or
-    // on a headless client.
-    public static RuneRow Runes(Transform part, int[] runes, Vector3 handleAxis, int bands = 0, bool otherFaces = false, float fill = 0.8f)
+    // (the faces another mark already uses). fill: share of the face's length the row may take. ownOnly: only the part's
+    // own meshes, not those of crafting parts joined onto it (a guard carrying a blade). Null with no mesh, or on a
+    // headless client.
+    public static RuneRow Runes(Transform part, int[] runes, Vector3 handleAxis, int bands = 0, bool otherFaces = false, float fill = 0.8f,
+        bool ownOnly = false)
     {
         if (part == null || runes == null || runes.Length == 0 || ApplicationManager.IsHeadless) return null;
-        if (Biggest(part) is not { } found) return null;
+        if (Biggest(part, ownOnly) is not { } found) return null;
         var (b, mesh, t) = found;
         var e = b.extents;
         var scale = t.lossyScale;

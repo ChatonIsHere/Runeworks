@@ -48,12 +48,13 @@ internal sealed class SkyDim : Effect
     private void Apply()
     {
         if (_shell == null) return;
-        var cam = Camera.main;
-        bool near = cam != null && (cam.transform.position - At).sqrMagnitude < Reach * Reach;
+        var eye = Eye.Now;
+        bool near = eye != null && (eye.position - At).sqrMagnitude < Reach * Reach;
         _shell.gameObject.SetActive(near);
         if (!near) return;
-        _shell.position = cam.transform.position;
-        _shell.localScale = Vector3.one * Mathf.Min(Shell, cam.farClipPlane * 0.8f);
+        _shell.position = eye.position;
+        var cam = Camera.main;
+        _shell.localScale = Vector3.one * (cam != null ? Mathf.Min(Shell, cam.farClipPlane * 0.8f) : Shell);
         var c = _colour;
         c.a = _dark * Mathf.SmoothStep(0f, 1f, Envelope(0.6f, 0.8f));
         _mat.color = c;
