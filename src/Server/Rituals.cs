@@ -18,6 +18,7 @@ public static class Rituals
         public Color Colour;
         public float Start, Seconds;
         public int Stage;
+        public float NextArc;
         // Effects that hold until the ritual ends, and the crackles among them (they stop early, for the hush).
         public readonly List<uint> Holding = new(), Sparks = new();
     }
@@ -30,8 +31,8 @@ public static class Rituals
 
     // An attunement over `seconds` (10 by design), scaled from these moments: sparks along the item (0), a rune circle
     // burning into the ground round `ground` in the pattern and colour (0.2), runes rising round the player with a
-    // gust (0.4), the crackle growing (0.6), a hush with the circle flaring white (0.8), and at the end a lightning
-    // strike onto the item with a shockwave across the ground. `item` is the item's entity id (0: the player's head).
+    // gust (0.4), the crackle growing with arcs between the item and the circle (0.6), a hush with the sky dimming and
+    // the circle flaring white (0.8), and at the end a lightning strike onto the item with a shockwave across the ground. `item` is the item's entity id (0: the player's head).
     public static uint Attune(Vector3 ground, Player player, uint item, string pattern, Color colour, float seconds = 10f)
     {
         var r = new Ritual
@@ -92,6 +93,7 @@ public static class Rituals
     // Plays every stage whose moment has come.
     private static void Step(Ritual r, float t)
     {
+        if (t >= Moments[3] && t < Moments[4] && Time.time >= r.NextArc) Arc(r);
         while (r.Stage < Moments.Length && t >= Moments[r.Stage])
         {
             Play(r, r.Stage);
@@ -120,8 +122,9 @@ public static class Rituals
                 r.Sparks.Add(Fx.Play("sparks", ItemAt(r), Follow(r, hold, 1.2f)));
                 break;
             case 4:
-                // The hush: the crackle stops, and the circle flares white.
+                // The hush: the crackle stops, the sky dims, and the circle flares white.
                 StopSparks(r);
+                Fx.Play("sky-dim", r.Ground, new FxOptions { Duration = r.Seconds * 0.2f + 1.5f, Silent = true });
                 Fx.Play("rune-circle", r.Ground, new FxOptions { Color = Color.white, Duration = r.Seconds * 0.2f + 0.5f, Pattern = r.Pattern, Scale = 1.55f, Silent = true });
                 break;
             case 5:
@@ -133,6 +136,18 @@ public static class Rituals
                 break;
         }
     }
+
+    // A bolt from the item down to a point on the circle's rim.
+    private static void Arc(Ritual r)
+    {
+        r.NextArc = Time.time + Random.Range(0.25f, 0.5f);
+        float a = Random.Range(0f, Mathf.PI * 2f);
+        var rim = r.Ground + new Vector3(Mathf.Cos(a), 0.05f, Mathf.Sin(a)) * CircleRadius;
+        Fx.Play("arc", ItemAt(r), new FxOptions { Target = rim, Color = r.Colour, Duration = 0.3f });
+    }
+
+    // The ground circle's radius (a rune-circle is 1.6 m times its Scale, 1.5 here).
+    private const float CircleRadius = 2.4f;
 
     private static FxOptions Follow(Ritual r, FxOptions o, float scale) =>
         new() { Color = o.Color, Duration = o.Duration, Scale = scale, FollowEntity = r.Item };

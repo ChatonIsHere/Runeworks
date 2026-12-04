@@ -459,3 +459,74 @@ internal sealed class Beacon : Effect
         return _font;
     }
 }
+
+// A taut glowing line from what it follows (FollowEntity) to another entity, whose id is the Pattern (a player: their
+// chest), pulsing along its length: something dragged on a line (Harpoon, Woodsman's Call). 6 s unless told otherwise;
+// it ends early if either end is gone.
+internal sealed class Tether : Effect
+{
+    private static readonly Color Default = new(0.75f, 0.95f, 1f, 1f);
+    private Transform _line;
+    private Material _mat;
+    private Color _colour;
+    private System.Func<Vector3?> _other;
+    private bool _gone;
+
+    protected override void Build()
+    {
+        _colour = Options.ColorOr(Default);
+        if (Options.Duration == 0f) Length = 6f;
+        if (uint.TryParse(Options.Pattern, out uint id)) _other = Chest(id);
+        _line = new GameObject("tether").transform;
+        _line.SetParent(Root.transform, false);
+        _mat = Own(Materials.Instance(Textures.Beam, glow: true));
+        var go = Child("line", Own(Meshes.Tube(0.03f * Options.Scale, 1f, 8, 1, Color.white, Color.white, 1f, 4f)), _mat);
+        go.transform.SetParent(_line, false);
+        Apply();
+    }
+
+    public override bool Tick()
+    {
+        Apply();
+        return !_gone && base.Tick();
+    }
+
+    private void Apply()
+    {
+        var to = _other?.Invoke();
+        if (to == null)
+        {
+            _gone = true;
+            _line.gameObject.SetActive(false);
+            return;
+        }
+        var from = Root.transform.position;
+        var way = to.Value - from;
+        float length = way.magnitude;
+        _line.gameObject.SetActive(length > 0.05f);
+        if (length <= 0.05f) return;
+        _line.rotation = Quaternion.FromToRotation(Vector3.up, way / length);
+        _line.localScale = new Vector3(1f, length, 1f);
+        var c = _colour;
+        c.a *= Envelope(0.15f, 0.3f) * (0.7f + 0.3f * Mathf.Sin(Age * 12f));
+        Materials.SetColor(_mat, c);
+    }
+
+    // Where the far end is: a player's chest, or the entity itself.
+    private static System.Func<Vector3?> Chest(uint id)
+    {
+        var at = Fx.FollowEntity(id);
+        PlayerController body = null;
+        bool looked = false;
+        return () =>
+        {
+            if (!looked)
+            {
+                looked = true;
+                body = NetworkSceneManager.Current?.GetEntity(id)?.GetComponentInChildren<PlayerController>();
+            }
+            if (body != null && body.Head != null) return body.Head.position + Vector3.down * 0.45f;
+            return at();
+        };
+    }
+}

@@ -238,6 +238,8 @@ public static class Fx
         ["seen"] = () => new Seen(),
         ["trail"] = () => new Trail(),
         ["beacon"] = () => new Beacon(),
+        ["tether"] = () => new Tether(),
+        ["sky-dim"] = () => new SkyDim(),
         ["bifrost-scorch"] = () => new GroundScorch(),
         ["earth-crack"] = () => new GroundScorch(Scorches.CracksName),
         ["bifrost"] = () => new Bifrost(),
@@ -302,7 +304,7 @@ public static class Fx
     }
 
     // Where an entity is now: a player's feet, else the entity itself.
-    private static Func<Vector3?> FollowEntity(uint id)
+    internal static Func<Vector3?> FollowEntity(uint id)
     {
         PlayerController body = null;
         Transform found = null;

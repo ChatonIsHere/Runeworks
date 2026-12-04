@@ -21,7 +21,7 @@ public static class Fx
     {
         "rune-circle", "rune-float", "rune-ring", "rune-halo", "sky-beam", "ray", "lightning", "sparks", "shockwave",
         "fire-burst", "frost-burst", "arcane-burst", "holy-light", "smoke-puff", "water-splash", "poison-cloud",
-        "nature-bloom", "earth-shards", "wind-gust", "marker", "aura", "bifrost", "bifrost-scorch", "bifrost-bridge", "earth-crack",
+        "nature-bloom", "earth-shards", "wind-gust", "marker", "aura", "bifrost", "bifrost-scorch", "bifrost-bridge", "earth-crack", "tether", "sky-dim",
     };
 
     private static uint _next;
